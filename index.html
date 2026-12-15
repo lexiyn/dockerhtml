@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ubuntu Server & Docker Гарын Авлага</title>
+  <title>Kubernetes (k3s) Cluster &amp; Docker Server Гарын Авлага</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -12,6 +12,7 @@
       --text: #f1f5f9;
       --muted: #94a3b8;
       --accent: #38bdf8;
+      --k8s: #818cf8;
       --code-bg: #020617;
       --success: #22c55e;
     }
@@ -24,7 +25,7 @@
       line-height: 1.65;
     }
     header {
-      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
       border-bottom: 1px solid var(--border);
       padding: 2.5rem 1.5rem;
       text-align: center;
@@ -39,20 +40,45 @@
       color: var(--muted);
       font-size: 1rem;
     }
-    .badge {
-      display: inline-block;
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
       margin-top: 1rem;
+    }
+    .badge {
       padding: 0.3rem 0.85rem;
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.35);
       border-radius: 999px;
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: var(--accent);
     }
+    .badge.k8s {
+      background: rgba(129, 140, 248, 0.14);
+      border-color: rgba(129, 140, 248, 0.4);
+      color: #a5b4fc;
+    }
     main {
-      max-width: 900px;
+      max-width: 960px;
       margin: 2rem auto;
       padding: 0 1.25rem 4rem;
+    }
+    .part-divider {
+      margin: 2.5rem 0 1.25rem;
+      padding: 0.75rem 1.25rem;
+      background: rgba(129, 140, 248, 0.12);
+      border-left: 4px solid var(--k8s);
+      border-radius: 6px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      color: #c7d2fe;
+    }
+    .part-divider.docker {
+      background: rgba(56, 189, 248, 0.12);
+      border-left-color: var(--accent);
+      color: #bae6fd;
     }
     section {
       background: var(--card);
@@ -63,21 +89,21 @@
     }
     h2 {
       margin-top: 0;
-      font-size: 1.3rem;
+      font-size: 1.25rem;
       color: var(--accent);
       border-bottom: 1px solid var(--border);
       padding-bottom: 0.5rem;
     }
     h3 {
       margin: 1.25rem 0 0.5rem;
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       color: #e2e8f0;
     }
     table {
       width: 100%;
       border-collapse: collapse;
       margin: 1rem 0;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
     }
     th, td {
       text-align: left;
@@ -97,7 +123,7 @@
       padding: 1rem;
       overflow-x: auto;
       font-family: "Fira Code", Consolas, Monaco, monospace;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       color: #e2e8f0;
     }
     .copy-btn {
@@ -134,121 +160,106 @@
 <body>
 
 <header>
-  <h1>Ubuntu Server &amp; Docker Гарын Авлага</h1>
-  <p>Windows Server-ээс Ubuntu Docker контейнер орчин руу шилжүүлсэн дэлгэрэнгүй заавар</p>
-  <span class="badge">Server IP: 192.168.19.94 | Docker Engine &amp; Compose</span>
+  <h1>Kubernetes (k3s) Cluster &amp; Docker Server Гарын Авлага</h1>
+  <p>3-Node Airgapped Kubernetes Кластер болон Ubuntu Docker Контейнер Дэд Бүтцийн Баримт Бичиг</p>
+  <div class="badges">
+    <span class="badge k8s">Master: 192.168.19.149</span>
+    <span class="badge k8s">Workers: .147 &amp; .148</span>
+    <span class="badge">Docker Host: 192.168.19.94</span>
+    <span class="badge">Reverse Proxy: 192.168.19.93</span>
+  </div>
 </header>
 
 <main>
 
+  <div class="part-divider">ХЭСЭГ 1: KUBERNETES (k3s) 3-NODE КЛАСТЕР БАРИМТ БИЧИГ</div>
+
   <section>
-    <h2>1. Сүлжээний Тохиргоо (Static IP / Netplan)</h2>
-    <p>Хуучин Windows Server-ийг унтраасны дараа дотоод сүлжээний IP хаягийг Ubuntu сервер дээр тогтмол (Static) байдлаар тохируулсан үзүүлэлтүүд:</p>
+    <h2>1. Кластерийн Бүтэц ба IP Хаяглалт (Subnet: 192.168.19.0/24)</h2>
+    <p>VMware ESXi дээр 3 ширхэг Ubuntu Server VM ашиглан Control Plane болон Worker зангилаануудыг (Nodes) зохион байгуулсан:</p>
     <table>
-      <tr><th>Үзүүлэлт</th><th>Утга</th></tr>
-      <tr><td>Subnet</td><td><code>192.168.19.0/24</code> (Mask: <code>255.255.255.0</code>)</td></tr>
-      <tr><td>IP Address</td><td><code>192.168.19.94</code></td></tr>
-      <tr><td>Default Gateway</td><td><code>192.168.19.247</code></td></tr>
-      <tr><td>DNS Servers</td><td><code>8.8.8.8, 1.1.1.1</code></td></tr>
+      <tr><th>Hostname</th><th>Үүрэг (Role)</th><th>Static IP</th><th>Тайлбар</th></tr>
+      <tr><td><code>masternode</code></td><td>Control Plane (Master)</td><td><code>192.168.19.149</code></td><td>API Server, etcd, Scheduler (<code>NoSchedule</code> taint-тэй)</td></tr>
+      <tr><td><code>worker1</code></td><td>Worker Node</td><td><code>192.168.19.147</code></td><td>Контейнер (Pod) ажиллуулах зангилаа 1</td></tr>
+      <tr><td><code>worker2</code></td><td>Worker Node</td><td><code>192.168.19.148</code></td><td>Контейнер (Pod) ажиллуулах зангилаа 2</td></tr>
     </table>
-    <p>Сүлжээний тохиргоог шалгах команд:</p>
+    <p><strong>Сүлжээний ерөнхий тохиргоо:</strong> Gateway: <code>192.168.19.247</code> | Mask: <code>255.255.255.0 (/24)</code> | DNS: <code>8.8.8.8, 1.1.1.1</code></p>
+  </section>
+
+  <section>
+    <h2>2. Airgapped Орчинд k3s Суулгах (Offline File Transfer)</h2>
+    <p>Гадаад интернет хязгаарлагдмал орчинд <code>install.sh</code>, <code>k3s</code>, болон <code>k3s-airgap-images-amd64.tar.zst</code> файлуудыг хуулж суулгасан алхмууд:</p>
+    <h3>Master Node дээр суулгах (192.168.19.149):</h3>
     <div class="code-wrap">
       <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
-      <pre><code>ip a && ip route</code></pre>
+      <pre><code>sudo install -m 755 ~/k3s /usr/local/bin/k3s
+sudo mkdir -p /var/lib/rancher/k3s/agent/images/
+sudo cp ~/k3s-airgap-images-amd64.tar.zst /var/lib/rancher/k3s/agent/images/
+sudo env INSTALL_K3S_SKIP_DOWNLOAD=true sh ~/install.sh
+
+# Энгийн хэрэглэгчээр kubectl ажиллуулах тохиргоо
+mkdir -p ~/.kube
+sudo cp /etc/rancher/k3s/k3s.yaml ~/.kube/config
+sudo chown $USER:$USER ~/.kube/config
+echo 'export KUBECONFIG=~/.kube/config' &gt;&gt; ~/.bashrc &amp;&amp; source ~/.bashrc</code></pre>
+    </div>
+
+    <h3>Worker Node-ууд дээр холбох (.147 ба .148):</h3>
+    <div class="code-wrap">
+      <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
+      <pre><code>sudo install -m 755 ~/k3s /usr/local/bin/k3s
+sudo mkdir -p /var/lib/rancher/k3s/agent/images/
+sudo cp ~/k3s-airgap-images-amd64.tar.zst /var/lib/rancher/k3s/agent/images/
+
+sudo env INSTALL_K3S_SKIP_DOWNLOAD=true \
+  K3S_URL=https://192.168.19.149:6443 \
+  K3S_TOKEN=&lt;MASTER_NODE_TOKEN&gt; \
+  sh ~/install.sh</code></pre>
     </div>
   </section>
 
   <section>
-    <h2>2. Docker Engine &amp; Compose Суулгах</h2>
-    <p>Ubuntu Server дээр албан ёсны Docker Engine суулгах болон энгийн хэрэглэгчийн эрхээр (<code>sudo</code>-гүйгээр) ажиллуулах алхмууд:</p>
+    <h2>3. Airgapped Container Image Импортлох</h2>
+    <p>Интернеттэй Docker сервер (<code>192.168.19.94</code>) дээрээс image-үүдийг татаж <code>.tar</code> болгон Worker зангилаа руу хуулж <code>containerd</code>-д бүртгэх:</p>
     <div class="code-wrap">
       <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
-      <pre><code># 1. Docker суулгах
-curl -fsSL https://docker.com -o get-docker.sh
-sudo sh get-docker.sh
+      <pre><code># 1. Docker сервер (.94) дээр image татах ба хадгалах
+docker pull nginx:alpine &amp;&amp; docker pull traefik/whoami:latest &amp;&amp; docker pull redis:alpine
+docker save nginx:alpine traefik/whoami:latest redis:alpine -o k3s-images.tar
+scp k3s-images.tar worker1@192.168.19.147:~/
+scp k3s-images.tar worker2@192.168.19.148:~/
 
-# 2. Хэрэглэгчийг docker бүлэгт нэмэх
-sudo usermod -aG docker $USER
-newgrp docker
-
-# 3. Хувилбар шалгах
-docker --version
-docker compose version</code></pre>
+# 2. Worker1 болон Worker2 дээр тус бүр импортлох
+sudo k3s ctr images import ~/k3s-images.tar</code></pre>
     </div>
   </section>
 
   <section>
-    <h2>3. Docker Compose Ашиглан Вэб Апп Ажиллуулах</h2>
-    <p>Төслийн хавтас үүсгэж, <code>docker-compose.yml</code> файлаар Nginx вэб серверийг <code>80</code> порт дээр асаах:</p>
-    <div class="code-wrap">
-      <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
-      <pre><code>mkdir -p ~/webapp/html && cd ~/webapp
-
-cat &lt;&lt; 'EOF' &gt; docker-compose.yml
-services:
-  webapp:
-    image: nginx:alpine
-    container_name: my-webapp
-    restart: unless-stopped
-    ports:
-      - "80:80"
-    volumes:
-      - ./html:/usr/share/nginx/html
-EOF
-
-docker compose up -d</code></pre>
-    </div>
+    <h2>4. 3 Сервис &amp; Kubernetes Reservation (Нөөц ба Сүлжээний Түгжээ)</h2>
+    <p>Кластер дээр 3 тусдаа контейнер сервис ажиллаж байгаа бөгөөд CPU/RAM нөөц (<code>requests/limits</code>) болон тогтмол IP/Портуудыг түгжсэн:</p>
+    <table>
+      <tr><th>Сервис Нэр</th><th>Image</th><th>Replicas</th><th>Reserved ClusterIP</th><th>NodePort</th><th>CPU / RAM (Req &rarr; Limit)</th></tr>
+      <tr><td><code>frontend-web</code></td><td><code>nginx:alpine</code></td><td>2</td><td><code>10.43.100.10</code></td><td><code>30080</code></td><td>100m&rarr;500m / 64Mi&rarr;128Mi</td></tr>
+      <tr><td><code>backend-api</code></td><td><code>traefik/whoami</code></td><td>2</td><td><code>10.43.100.20</code></td><td><code>30081</code></td><td>100m&rarr;500m / 64Mi&rarr;128Mi</td></tr>
+      <tr><td><code>redis-cache</code></td><td><code>redis:alpine</code></td><td>1</td><td><code>10.43.100.30</code></td><td><code>ClusterIP (6379)</code></td><td>150m&rarr;500m / 128Mi&rarr;256Mi</td></tr>
+    </table>
     <div class="note">
-      <strong>Шалгах:</strong> Хөтөч дээр <code>http://192.168.19.94</code> хаягаар орж вэб хуудсаа шалгана уу.
+      <strong>Traefik Ingress (Port 80):</strong> <code>http://192.168.19.149</code> хаягаар <code>frontend-web</code>, харин <code>http://192.168.19</code> хаягаар <code>backend-api</code> руу шууд хандана.
     </div>
   </section>
 
   <section>
-    <h2>4. Git Репо-оос Код Татаж Шинэчлэх (Deploy)</h2>
-    <p>Git дээр байршуулсан HTML/вэб кодоо сервер дээрх <code>~/webapp/html</code> хавтас руу хуулж авах заавар:</p>
-    <h3>Анх удаа Git-ээс татах (Clone):</h3>
-    <div class="code-wrap">
-      <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
-      <pre><code>cd ~/webapp
-rm -rf html
-git clone https://github.com html</code></pre>
-    </div>
-
-    <h3>Кодоо шинэчлэх үед (Pull):</h3>
-    <div class="code-wrap">
-      <button class="copy-btn" onclick="copyCode(this)">Хуулах</button>
-      <pre><code>cd ~/webapp/html
-git pull origin main</code></pre>
-    </div>
-  </section>
-
-  <section>
-    <h2>5. Түгээмэл Ашиглагддаг Docker Командууд</h2>
+    <h2>5. Kubernetes Шалгах ба Удирдах Командууд</h2>
     <ul>
-      <li><strong>Ажиллаж буй контейнер харах:</strong> <code>docker ps</code></li>
-      <li><strong>Контейнерийн лог (алдаа) шалгах:</strong> <code>docker logs -f my-webapp</code></li>
-      <li><strong>Контейнер дахин ачаалах:</strong> <code>docker compose restart</code></li>
-      <li><strong>Контейнер зогсоох ба устгах:</strong> <code>docker compose down</code></li>
-      <li><strong>Шинэчлэл хийгээд асаах:</strong> <code>docker compose up -d --build</code></li>
+      <li><strong>Кластерийн зангилаанууд харах:</strong> <code>kubectl get nodes -o wide</code></li>
+      <li><strong>Бүх контейнер (Pod) аль Worker дээр ажиллаж буйг харах:</strong> <code>kubectl get pods -o wide</code></li>
+      <li><strong>Тогтмол IP болон NodePort шалгах:</strong> <code>kubectl get svc</code></li>
+      <li><strong>Worker зангилааны нөөцийн захиалга шалгах:</strong> <code>kubectl describe nodes | grep -A 6 "Allocated resources"</code></li>
+      <li><strong>Worker дээрх бодит контейнеруудыг харах:</strong> <code>sudo k3s crictl ps</code></li>
+      <li><strong>Манифест файл шинэчлэх:</strong> <code>kubectl apply -f ~/3-services.yaml</code></li>
     </ul>
   </section>
 
-</main>
+  <div class="part-divider docker">ХЭСЭГ 2: UBUNTU DOCKER SERVER (192.168.19.94) БАРИМТ БИЧИГ</div>
 
-<footer>
-  Ubuntu Docker Server Documentation &bull; 192.168.19.94
-</footer>
-
-<script>
-  function copyCode(btn) {
-    const code = btn.nextElementSibling.innerText;
-    navigator.clipboard.writeText(code).then(() => {
-      const orig = btn.innerText;
-      btn.innerText = "Хуулагдлаа!";
-      setTimeout(() => btn.innerText = orig, 1500);
-    });
-  }
-</script>
-
-</body>
-</html>
+  <section>
